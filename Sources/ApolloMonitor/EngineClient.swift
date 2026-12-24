@@ -306,15 +306,33 @@ final class EngineClient {
     // MARK: - Commands
 
     func setLinePercent(_ percent: Int) {
-        guard state.isLive, let frame = state.line.write(percent: percent) else { return }
+        setLinePosition(KnobPosition.tapered(percent: percent))
+    }
+
+    func setLinePosition(_ position: Double) {
+        guard state.isLive, let frame = state.line.write(position: position) else { return }
         send(frame)
+    }
+
+    /// One key press on the Line 3–4 send. False when there is no send to move.
+    func stepLine(_ direction: StepDirection, step: Double) -> Bool {
+        guard state.isLive else { return false }
+        var line = state.line
+        guard let frame = line.step(direction, by: step) else { return false }
+        update { $0.line = line }
+        send(frame)
+        return true
     }
 
     /// Write a knob position as a whole percent. The engine snaps it to its own
     /// 1/54 grid and pushes back the real position, which is what gets displayed.
     func setPercent(_ percent: Int) {
+        setPosition(KnobPosition.tapered(percent: percent))
+    }
+
+    /// Write a knob position, 0...1.
+    func setPosition(_ tapered: Double) {
         guard let output = monitorOutput, state.isLive else { return }
-        let tapered = KnobPosition.tapered(percent: percent)
 
         // Move the UI now rather than waiting for the echo, so dragging feels
         // immediate; the echo corrects it to the snapped value milliseconds later.
@@ -338,8 +356,8 @@ final class EngineClient {
         ))
     }
 
-    /// One step of `step` dB — what a volume key press does. Held keys pass a
-    /// larger step (see `StepAcceleration`).
+    /// One step of `step` dB — what tapping a volume key does. Holding one
+    /// sets positions instead (see `KeyRamp`).
     func stepDb(_ direction: StepDirection, step: Double = LevelDb.defaultStep) {
         setDb(LevelDb.next(db: state.db, direction, step: step))
     }
