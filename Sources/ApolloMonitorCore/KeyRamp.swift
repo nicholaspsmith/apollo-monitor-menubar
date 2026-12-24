@@ -15,8 +15,11 @@ import Foundation
 public struct KeyRamp {
     /// dB per tap.
     public static let tapStep = 3.0
-    /// dB per second while held.
-    public static let holdRate = 10.0
+    /// dB per second while held, for the monitor level.
+    public static let monitorRate = 10.0
+    /// The same for Line 3–4. Its range is 156 dB rather than 96, so it has to
+    /// move faster to feel like the monitor keys.
+    public static let lineRate = 20.0
     /// Nobody taps a key this fast, so a shorter gap is a repeat even if it was
     /// not flagged as one. Without this, a missed flag would make every repeat
     /// a full tap and run the level up at full speed.
@@ -34,7 +37,9 @@ public struct KeyRamp {
 
     /// Whole dB to move for this event; 0 when a repeat has nothing due yet.
     /// `now` is a monotonic time in seconds.
-    public mutating func step(token: String, isRepeat: Bool, now: TimeInterval) -> Double {
+    public mutating func step(
+        token: String, isRepeat: Bool, now: TimeInterval, rate: Double = monitorRate
+    ) -> Double {
         let gap = now - last
         let sameKey = token == self.token
         defer { self.token = token; last = now }
@@ -50,7 +55,7 @@ public struct KeyRamp {
         // not part of the hold.
         guard holding else { holding = true; return 0 }
 
-        owed += min(max(gap, 0), Self.longestGap) * Self.holdRate
+        owed += min(max(gap, 0), Self.longestGap) * rate
         // The tolerance keeps a sum such as 0.9999999 from slipping a repeat.
         let due = (owed + 1e-6).rounded(.down)
         owed = max(0, owed - due)

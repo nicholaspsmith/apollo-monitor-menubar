@@ -9,12 +9,13 @@ import XCTest
 
 final class KeyRampTests: XCTestCase {
     /// Total dB for a press held for `seconds` after the initial delay.
-    private func hold(_ seconds: Double, every interval: Double, flagged: Bool = true) -> Double {
+    private func hold(_ seconds: Double, every interval: Double, flagged: Bool = true,
+                      rate: Double = KeyRamp.monitorRate) -> Double {
         var ramp = KeyRamp()
         var total = ramp.step(token: "up", isRepeat: false, now: 100)
         for i in 0...Int((seconds / interval).rounded()) {
             total += ramp.step(token: "up", isRepeat: flagged,
-                               now: 100 + (flagged ? 0.225 : interval) + Double(i) * interval)
+                               now: 100 + (flagged ? 0.225 : interval) + Double(i) * interval, rate: rate)
         }
         return total
     }
@@ -30,6 +31,12 @@ final class KeyRampTests: XCTestCase {
     func testHoldSpeedDoesNotDependOnTheRepeatRate() {
         for interval in [0.03, 0.09, 0.15] {
             XCTAssertEqual(hold(3, every: interval), 3 + 30, accuracy: 1.5, "\(interval)")
+        }
+    }
+
+    func testLineHoldsMoveTwiceAsFast() {
+        for interval in [0.03, 0.15] {
+            XCTAssertEqual(hold(3, every: interval, rate: KeyRamp.lineRate), 3 + 60, accuracy: 3)
         }
     }
 

@@ -68,6 +68,18 @@ final class LineSendTests: XCTestCase {
         // Compounds without waiting for the engine's echo.
         XCTAssertEqual(line.step(.up, by: 3), frame(-21))
 
+        // Late echoes of steps already replaced must not pull it back...
+        push(gain, .number(-24))
+        XCTAssertEqual(line.db, -21)
+        XCTAssertEqual(line.step(.up, by: 1), frame(-20))
+        push(gain, .number(-21))
+        push(gain, .number(-20))
+        XCTAssertEqual(line.db, -20)
+        // ...but a change made elsewhere, even mid-hold, wins.
+        XCTAssertEqual(line.step(.up, by: 1), frame(-19))
+        push(gain, .number(-40.5))
+        XCTAssertEqual(line.db, -40.5)
+
         push(gain, .number(11.5))
         XCTAssertEqual(line.step(.up, by: 3), frame(12))
 

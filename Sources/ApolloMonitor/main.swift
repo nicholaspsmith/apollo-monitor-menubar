@@ -277,7 +277,8 @@ final class App: NSObject, NSApplicationDelegate {
         // disable if it dawdles, and which delays the keystroke itself. So this
         // does only arithmetic and a socket write; drawing happens afterwards.
         let step = ramp.step(token: token, isRepeat: repeatProbe.isRepeat,
-                             now: ProcessInfo.processInfo.systemUptime)
+                             now: ProcessInfo.processInfo.systemUptime,
+                             rate: isLine ? KeyRamp.lineRate : KeyRamp.monitorRate)
         guard step > 0 else { return true }   // held, nothing due yet
         if isLine {
             lineOverlayUntil = Date().addingTimeInterval(0.5)

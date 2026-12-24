@@ -139,7 +139,7 @@ overlay.
 
 - **Up / down** move 3 dB per tap, snapped to whole dB, so a level the hardware
   knob left on a fraction lands back on an integer. Holding a key then moves at
-  a steady 10 dB a second, however fast the Mac's key repeat is set.
+  a steady 10 dB a second (20 for F7 / F8, whose range is wider), however fast the Mac's key repeat is set.
 - **Mute** toggles the Apollo's `Mute` and does not repeat on hold. Mute changes
   also show the overlay.
 - Bound to `NX_KEYTYPE_SOUND_UP` / `_DOWN` / `MUTE` (0, 1 and 7), each with and

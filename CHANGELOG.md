@@ -11,7 +11,7 @@ Versions follow [Semantic Versioning](https://semver.org/). The full rule:
 ## [1.23.0] - 2026-12-23
 
 - F7 and F8 turn Line 3–4 (the Virtual 1/2 send) down and up. The overlay shows the level.
-- F7, F8 and the volume keys now move 3 dB per tap instead of 1, and holding one moves the level at a steady 10 dB a second instead of speeding up.
+- F7, F8 and the volume keys now move 3 dB per tap instead of 1, and holding one moves the level at a steady speed (10 dB a second, or 20 for F7 and F8) instead of speeding up.
 - While that send is available, F7 and F8 no longer rewind or play/pause. When it isn't, or the Apollo isn't the sound output, they work as usual.
 
 ## [1.22.0] - 2026-12-23
