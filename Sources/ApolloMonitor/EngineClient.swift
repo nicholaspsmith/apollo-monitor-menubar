@@ -310,6 +310,16 @@ final class EngineClient {
         send(frame)
     }
 
+    /// One key press on the Line 3–4 send. False when there is no send to move.
+    func stepLine(_ direction: StepDirection, step: Double) -> Bool {
+        guard state.isLive else { return false }
+        var line = state.line
+        guard let frame = line.step(direction, by: step) else { return false }
+        update { $0.line = line }
+        send(frame)
+        return true
+    }
+
     /// Write a knob position as a whole percent. The engine snaps it to its own
     /// 1/54 grid and pushes back the real position, which is what gets displayed.
     func setPercent(_ percent: Int) {

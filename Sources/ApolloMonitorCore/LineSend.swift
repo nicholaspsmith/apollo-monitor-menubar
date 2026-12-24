@@ -27,6 +27,31 @@ public struct LineSend: Equatable {
         return StateTreeCodec.set(send + "/GainTapered/value", KnobPosition.tapered(percent: percent))
     }
 
+    /// Range of the send's gain that the keys step through. The engine goes on
+    /// down to -144 (off), but nothing is audible there.
+    public static let quietest = -96.0
+    public static let off = -144.0
+    public static let loudest = 12.0
+
+    /// One key press: moves the send by `step` dB, snapped to whole dB like the
+    /// monitor level. Stepping below `quietest` turns the send off, and stepping
+    /// up from off starts at `quietest`. Records the new level straight away so
+    /// key repeats compound instead of racing the engine's echo.
+    public mutating func step(_ direction: StepDirection, by step: Double) -> Data? {
+        guard available, let send, let current = db, current.isFinite else { return nil }
+        let next: Double
+        switch direction {
+        case .up:
+            next = current < Self.quietest
+                ? Self.quietest : min(Self.loudest, current.rounded(.down) + step)
+        case .down:
+            let lowered = current.rounded(.up) - step
+            next = lowered < Self.quietest ? Self.off : lowered
+        }
+        db = next
+        return StateTreeCodec.set(send + "/Gain/value", next)
+    }
+
     public mutating func receive(_ message: StateTreeMessage, device: Int) -> [Data] {
         let inputs = Paths.device(device) + "/inputs"
         let path = message.path

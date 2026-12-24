@@ -20,6 +20,8 @@ final class App: NSObject, NSApplicationDelegate {
         static let up = "monitor.up"
         static let down = "monitor.down"
         static let mute = "monitor.mute"
+        static let lineUp = "line.up"
+        static let lineDown = "line.down"
     }
 
     /// NX media-key codes, from `IOKit/hidsystem/ev_keymap.h`.
@@ -27,6 +29,29 @@ final class App: NSObject, NSApplicationDelegate {
         static let soundUp: Int32 = 0    // NX_KEYTYPE_SOUND_UP
         static let soundDown: Int32 = 1  // NX_KEYTYPE_SOUND_DOWN
         static let mute: Int32 = 7       // NX_KEYTYPE_MUTE
+        static let play: Int32 = 16      // NX_KEYTYPE_PLAY, F8 on Apple keyboards
+        static let previous: Int32 = 18  // NX_KEYTYPE_PREVIOUS
+        static let rewind: Int32 = 20    // NX_KEYTYPE_REWIND, F7 on Apple keyboards
+    }
+
+    /// F7 and F8 as ordinary function keys, from `Carbon/HIToolbox/Events.h`.
+    private enum FunctionKey {
+        static let f7: CGKeyCode = 98
+        static let f8: CGKeyCode = 100
+    }
+
+    /// F7 and F8 move Line 3–4. A keyboard sends either the media key printed on
+    /// the cap or the plain function key, depending on the keyboard and on macOS's
+    /// "Use F1, F2, etc. keys as standard function keys", so both are bound.
+    private static let lineBindings: [Binding] = [
+        Binding(token: Token.lineDown, trigger: .key(FunctionKey.f7, [])),
+        Binding(token: Token.lineUp, trigger: .key(FunctionKey.f8, [])),
+    ] + [
+        (Token.lineDown, MediaKey.rewind), (Token.lineDown, MediaKey.previous),
+        (Token.lineUp, MediaKey.play),
+    ].flatMap { token, key in
+        [Binding(token: token, trigger: .mediaKey(key, [])),
+         Binding(token: token, trigger: .mediaKey(key, [.fn]))]
     }
 
     private var status: StatusItemController!
@@ -107,6 +132,9 @@ final class App: NSObject, NSApplicationDelegate {
     /// Dragging the menu slider is its own feedback; an overlay on top of the open
     /// menu would just be in the way.
     private var hudSuppressedUntil = Date.distantPast
+    /// F7 and F8 show Line 3–4 in the overlay until then, which leaves time for
+    /// the engine's echo to bring the bar into line. Other changes to it do not.
+    private var lineOverlayUntil = Date.distantPast
 
     /// The slider inside the currently-open menu, if any, so pushes from the
     /// hardware knob move it while the user is looking at it.
@@ -172,7 +200,7 @@ final class App: NSObject, NSApplicationDelegate {
                         repeatsOnHold: false),
                 Binding(token: Token.mute, trigger: .mediaKey(MediaKey.mute, [.fn]),
                         repeatsOnHold: false),
-            ],
+            ] + Self.lineBindings,
             onMatch: { [weak self] token in self?.handle(token: token) ?? false }
         )
 
@@ -234,10 +262,13 @@ final class App: NSObject, NSApplicationDelegate {
 
         let direction: StepDirection
         switch token {
-        case Token.up: direction = .up
-        case Token.down: direction = .down
+        case Token.up, Token.lineUp: direction = .up
+        case Token.down, Token.lineDown: direction = .down
         default: return false
         }
+        let isLine = token == Token.lineUp || token == Token.lineDown
+        // Without a usable Line 3–4 send, F7 and F8 keep their normal jobs.
+        if isLine, !engine.state.line.available { return false }
 
         // Everything here is on the event-tap callback, which the system will
         // disable if it dawdles, and which delays the keystroke itself. So this
@@ -249,7 +280,12 @@ final class App: NSObject, NSApplicationDelegate {
             : 0
         lastPressAt = now
 
-        engine.stepDb(direction, step: StepAcceleration.step(consecutiveRepeats: consecutiveRepeats))
+        let step = StepAcceleration.step(consecutiveRepeats: consecutiveRepeats)
+        if isLine {
+            lineOverlayUntil = now.addingTimeInterval(0.5)
+            return engine.stepLine(direction, step: step)
+        }
+        engine.stepDb(direction, step: step)
         return true
     }
 
@@ -277,6 +313,7 @@ final class App: NSObject, NSApplicationDelegate {
             self.refreshLineSlider(state)
             self.applyToggles(state)
             self.showOverlayIfStateChanged(state)
+            self.showLineOverlayAfterKeyPress(state)
             self.evaluateRecovery()
         }
     }
@@ -325,6 +362,12 @@ final class App: NSObject, NSApplicationDelegate {
             fraction: state.tapered,
             muted: state.muted
         )
+    }
+
+    private func showLineOverlayAfterKeyPress(_ state: MonitorState) {
+        guard Date() < lineOverlayUntil, overlayPreference.isEnabled, state.isLive,
+              let db = state.line.db, let tapered = state.line.tapered else { return }
+        hud.show(deviceName: "Line 3–4", db: db, fraction: tapered)
     }
 
     // MARK: - Icon + menu

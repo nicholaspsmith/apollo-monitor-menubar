@@ -6,7 +6,7 @@
 
 <p align="center"><img src="docs/animation.png" alt="Apollo blinking"></p>
 
-**Version 1.22.0** · [Changelog](https://github.com/nicholaspsmith/apollo-monitor-menubar/releases)
+**Version 1.23.0** · [Changelog](https://github.com/nicholaspsmith/apollo-monitor-menubar/releases)
 
 ![The Apollo Monitor menu](screenshots/menu.png)
 
@@ -124,6 +124,7 @@ Run the tests with `swift test`.
 | | |
 |---|---|
 | **Volume up / down keys** | Monitor level ±1 dB per press; a held key accelerates |
+| **F7 / F8** | Line 3–4 (the Virtual 1/2 send) down / up, 1 dB per press; a held key accelerates |
 | **Mute key** | Mutes and unmutes the monitor output |
 | Click the icon | Slider, Mute, Dim, [engine recovery](#engine-recovery) when needed; **Preferences…** (⌘,) holds Start at Login, the overlay switch and the icon |
 | `ApolloMonitor --step up\|down` | Adjust once and exit; needs no Accessibility |
@@ -146,6 +147,12 @@ overlay.
 - Bound to `NX_KEYTYPE_SOUND_UP` / `_DOWN` / `MUTE` (0, 1 and 7), each with and
   without the `fn` modifier, since some keyboards report the function layer on
   media keys.
+
+- **F7 / F8** move the Virtual 1/2 send to Line 3–4 in the same steps, and the
+  overlay shows "Line 3–4". Both the media keys printed on them (rewind and
+  play/pause) and plain F7 / F8 are bound, so while the send is available those
+  keys no longer control playback or reach other apps. When it isn't (Virtual 1/2
+  unlinked, or MIX on for Line 3–4) they work as usual.
 
 **Pass-through.** The keys are intercepted only while the Apollo is **the
 default output device** and the engine is reachable. Otherwise they pass
