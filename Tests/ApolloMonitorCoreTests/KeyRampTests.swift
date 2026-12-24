@@ -8,59 +8,76 @@ import XCTest
 @testable import ApolloMonitorCore
 
 final class KeyRampTests: XCTestCase {
-    /// Total dB for a press held for `seconds` after the initial delay.
-    private func hold(_ seconds: Double, every interval: Double, flagged: Bool = true,
-                      rate: Double = KeyRamp.monitorRate) -> Double {
-        var ramp = KeyRamp()
-        var total = ramp.step(token: "up", isRepeat: false, now: 100)
-        for i in 0...Int((seconds / interval).rounded()) {
-            total += ramp.step(token: "up", isRepeat: flagged,
-                               now: 100 + (flagged ? 0.225 : interval) + Double(i) * interval, rate: rate)
-        }
-        return total
+    private func tap(_ ramp: inout KeyRamp, _ token: String = "up", at now: Double) -> KeyRamp.Move {
+        ramp.move(token: token, .up, isRepeat: false, now: now, position: 0.5, grid: 54)
     }
 
-    func testEveryTapIsAFullStep() {
+    /// Where a hold from `start` has got to after `seconds`.
+    private func hold(
+        _ seconds: Double, from start: Double, _ direction: StepDirection = .up,
+        every interval: Double = 0.03, grid: Double = KeyRamp.monitorGrid, flagged: Bool = true
+    ) -> Double {
+        var ramp = KeyRamp()
+        var position = start
+        XCTAssertEqual(ramp.move(token: "k", direction, isRepeat: false, now: 100,
+                                 position: start, grid: grid), .tap)
+        let first = 100 + (flagged ? 0.225 : interval)
+        for i in 0...Int((seconds / interval).rounded()) {
+            // The reported position is stale during a hold; it must not matter.
+            if case .position(let p) = ramp.move(
+                token: "k", direction, isRepeat: flagged, now: first + Double(i) * interval,
+                position: start, grid: grid
+            ) { position = p }
+        }
+        return position
+    }
+
+    func testEveryTapIsATap() {
         var ramp = KeyRamp()
         for i in 0..<5 {   // as fast as anyone taps
-            XCTAssertEqual(ramp.step(token: "up", isRepeat: false, now: 100 + Double(i) * 0.12), 3)
+            XCTAssertEqual(tap(&ramp, at: 100 + Double(i) * 0.12), .tap)
         }
-        XCTAssertEqual(ramp.step(token: "down", isRepeat: false, now: 100.5), 3)
+        XCTAssertEqual(tap(&ramp, "down", at: 100.5), .tap)
+    }
+
+    func testHoldCoversTheSameDistanceEverywhere() {
+        for grid in [KeyRamp.monitorGrid, KeyRamp.lineGrid] {
+            for start in [0.0, 0.2, 0.4, 0.7] {
+                XCTAssertEqual(hold(1, from: start, grid: grid) - start, 0.25, accuracy: 0.02)
+                XCTAssertEqual(hold(1, from: 1 - start, .down, grid: grid), 0.75 - start, accuracy: 0.02)
+            }
+        }
     }
 
     func testHoldSpeedDoesNotDependOnTheRepeatRate() {
         for interval in [0.03, 0.09, 0.15] {
-            XCTAssertEqual(hold(3, every: interval), 3 + 30, accuracy: 1.5, "\(interval)")
+            XCTAssertEqual(hold(3, from: 0, every: interval), 0.75, accuracy: 0.04, "\(interval)")
         }
     }
 
-    func testLineHoldsMoveTwiceAsFast() {
-        for interval in [0.03, 0.15] {
-            XCTAssertEqual(hold(3, every: interval, rate: KeyRamp.lineRate), 3 + 60, accuracy: 3)
-        }
-    }
-
-    func testHoldIsLinear() {
-        let one = hold(1, every: 0.03) - 3, four = hold(4, every: 0.03) - 3
-        XCTAssertEqual(four, one * 4, accuracy: 4)
+    func testHoldStopsAtTheEnds() {
+        XCTAssertEqual(hold(6, from: 0.1), 1)
+        XCTAssertEqual(hold(6, from: 0.9, .down), 0)
     }
 
     /// A lost repeat flag must not turn every repeat into a tap.
     func testUnflaggedRepeatsStillRampSlowly() {
-        XCTAssertLessThanOrEqual(hold(1, every: 0.03, flagged: false), 14)
+        XCTAssertEqual(hold(1, from: 0.2, flagged: false), 0.45, accuracy: 0.03)
     }
 
     func testAStallIsNotABigJump() {
         var ramp = KeyRamp()
-        _ = ramp.step(token: "up", isRepeat: false, now: 100)
-        _ = ramp.step(token: "up", isRepeat: true, now: 100.2)
-        XCTAssertLessThanOrEqual(ramp.step(token: "up", isRepeat: true, now: 105), 2)
+        _ = tap(&ramp, at: 100)
+        for (now, expected) in [(100.2, KeyRamp.Move.none), (105, .position(30.0 / 54))] {
+            XCTAssertEqual(ramp.move(token: "up", .up, isRepeat: true, now: now,
+                                     position: 0.5, grid: 54), expected)
+        }
     }
 
-    func testTapAfterAHoldIsAFullStep() {
+    func testTapAfterAHoldIsATap() {
         var ramp = KeyRamp()
-        _ = ramp.step(token: "up", isRepeat: false, now: 100)
-        _ = ramp.step(token: "up", isRepeat: true, now: 100.2)
-        XCTAssertEqual(ramp.step(token: "up", isRepeat: false, now: 100.4), 3)
+        _ = tap(&ramp, at: 100)
+        _ = ramp.move(token: "up", .up, isRepeat: true, now: 100.2, position: 0.5, grid: 54)
+        XCTAssertEqual(tap(&ramp, at: 100.4), .tap)
     }
 }

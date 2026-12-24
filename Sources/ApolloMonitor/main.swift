@@ -276,15 +276,21 @@ final class App: NSObject, NSApplicationDelegate {
         // Everything here is on the event-tap callback, which the system will
         // disable if it dawdles, and which delays the keystroke itself. So this
         // does only arithmetic and a socket write; drawing happens afterwards.
-        let step = ramp.step(token: token, isRepeat: repeatProbe.isRepeat,
-                             now: ProcessInfo.processInfo.systemUptime,
-                             rate: isLine ? KeyRamp.lineRate : KeyRamp.monitorRate)
-        guard step > 0 else { return true }   // held, nothing due yet
-        if isLine {
-            lineOverlayUntil = Date().addingTimeInterval(0.5)
-            return engine.stepLine(direction, step: step)
+        let state = engine.state
+        let move = ramp.move(
+            token: token, direction, isRepeat: repeatProbe.isRepeat,
+            now: ProcessInfo.processInfo.systemUptime,
+            position: isLine ? state.line.tapered ?? 0 : state.tapered,
+            grid: isLine ? KeyRamp.lineGrid : KeyRamp.monitorGrid
+        )
+        if isLine { lineOverlayUntil = Date().addingTimeInterval(0.5) }
+        switch move {
+        case .none: break
+        case .tap where isLine: return engine.stepLine(direction, step: KeyRamp.tapStep)
+        case .tap: engine.stepDb(direction, step: KeyRamp.tapStep)
+        case .position(let position) where isLine: engine.setLinePosition(position)
+        case .position(let position): engine.setPosition(position)
         }
-        engine.stepDb(direction, step: step)
         return true
     }
 

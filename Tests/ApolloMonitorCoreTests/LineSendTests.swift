@@ -28,16 +28,16 @@ final class LineSendTests: XCTestCase {
         let send = "inputs/12/sends/3"
         push(send, node("LINE 3-4"))
         push(send + "/Gain/value", .number(-8.9))
-        XCTAssertNil(line.write(percent: 50))
+        XCTAssertNil(line.write(position: 0.5))
         push(send + "/GainTapered/value", .number(0.62))
         push("inputs/0/sends/3", node("LINE 3-4"))
-        XCTAssertEqual(line.write(percent: 50),
+        XCTAssertEqual(line.write(position: 0.5),
                        StateTreeCodec.set("/devices/0/inputs/12/sends/3/GainTapered/value", 0.5))
         push("outputs/1/MixInSource/value", .string("mon"))
-        XCTAssertNil(line.write(percent: 50))
+        XCTAssertNil(line.write(position: 0.5))
         push("outputs/1/MixInSource/value", .string("cue"))
         push("inputs/12/Stereo/value", .bool(false))
-        XCTAssertNil(line.write(percent: 50))
+        XCTAssertNil(line.write(position: 0.5))
         XCTAssertNil(line.step(.up, by: 1))
     }
 

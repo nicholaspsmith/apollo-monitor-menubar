@@ -25,9 +25,9 @@ public struct LineSend: Equatable {
         stereo && active && cue && tapered != nil && db != nil
     }
 
-    public func write(percent: Int) -> Data? {
+    public func write(position: Double) -> Data? {
         guard available, let send else { return nil }
-        return StateTreeCodec.set(send + "/GainTapered/value", KnobPosition.tapered(percent: percent))
+        return StateTreeCodec.set(send + "/GainTapered/value", KnobPosition.clampTapered(position))
     }
 
     /// Range of the send's gain that the keys step through. The engine goes on

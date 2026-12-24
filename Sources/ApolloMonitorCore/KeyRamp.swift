@@ -6,20 +6,32 @@
 
 import Foundation
 
-/// How far each event from a volume key moves the level.
+/// Turns the events of a volume key into level changes.
 ///
-/// A tap is one good-sized step. Holding then moves at a constant speed, worked
-/// out from elapsed time rather than from the number of repeats: key repeats
-/// arrive anywhere from every 30 ms to every 150 ms depending on the user's
-/// Keyboard settings, and a fixed step per repeat is unusably fast at one end.
+/// A tap is one good-sized step in dB. Holding moves the knob position instead,
+/// at a constant share of its travel per second: the bar is what people watch,
+/// and dB are not spread evenly along it, so a constant dB rate crawls at the
+/// bottom and races at the top. The speed comes from elapsed time, not from the
+/// number of repeats, which arrive every 30 to 150 ms depending on the user's
+/// Keyboard settings.
 public struct KeyRamp {
+    public enum Move: Equatable {
+        /// Step the level by `tapStep` dB.
+        case tap
+        /// Set the knob to this position, 0...1.
+        case position(Double)
+        /// Held, with nothing to send for this repeat.
+        case none
+    }
+
     /// dB per tap.
     public static let tapStep = 3.0
-    /// dB per second while held, for the monitor level.
-    public static let monitorRate = 10.0
-    /// The same for Line 3–4. Its range is 156 dB rather than 96, so it has to
-    /// move faster to feel like the monitor keys.
-    public static let lineRate = 20.0
+    /// Share of the knob's travel per second while held: end to end in 4 s.
+    public static let holdRate = 0.25
+    /// Positions `CRMonitorLevelTapered` can hold: multiples of 1/54.
+    public static let monitorGrid = 54.0
+    /// The Line 3–4 send takes any position; this only avoids needless writes.
+    public static let lineGrid = 400.0
     /// Nobody taps a key this fast, so a shorter gap is a repeat even if it was
     /// not flagged as one. Without this, a missed flag would make every repeat
     /// a full tap and run the level up at full speed.
@@ -30,35 +42,41 @@ public struct KeyRamp {
 
     private var token: String?
     private var last: TimeInterval = 0
-    private var holding = false
-    private var owed = 0.0
+    /// Where the hold has got to, kept here because the engine's own reports
+    /// lag behind the writes.
+    private var held: Double?
+    private var sent = 0.0
 
     public init() {}
 
-    /// Whole dB to move for this event; 0 when a repeat has nothing due yet.
+    /// `position` is the knob's current position, read only when a hold starts.
     /// `now` is a monotonic time in seconds.
-    public mutating func step(
-        token: String, isRepeat: Bool, now: TimeInterval, rate: Double = monitorRate
-    ) -> Double {
+    public mutating func move(
+        token: String, _ direction: StepDirection, isRepeat: Bool,
+        now: TimeInterval, position: Double, grid: Double
+    ) -> Move {
         let gap = now - last
         let sameKey = token == self.token
-        defer { self.token = token; last = now }
+        self.token = token
+        last = now
 
-        guard sameKey, isRepeat || (gap >= 0 && gap < Self.fastestTap) else {
-            holding = false
-            owed = 0
-            // A repeat with no press before it (the tap was down for it) starts
-            // a hold rather than counting as a tap.
-            return isRepeat ? 0 : Self.tapStep
+        guard isRepeat || (sameKey && gap >= 0 && gap < Self.fastestTap) else {
+            held = nil
+            return .tap
         }
         // The first repeat marks the end of the system's initial delay, which is
         // not part of the hold.
-        guard holding else { holding = true; return 0 }
-
-        owed += min(max(gap, 0), Self.longestGap) * rate
-        // The tolerance keeps a sum such as 0.9999999 from slipping a repeat.
-        let due = (owed + 1e-6).rounded(.down)
-        owed = max(0, owed - due)
-        return due
+        guard sameKey, let from = held else {
+            held = KnobPosition.clampTapered(position)
+            sent = (held! * grid).rounded()
+            return .none
+        }
+        let distance = min(max(gap, 0), Self.longestGap) * Self.holdRate
+        let to = KnobPosition.clampTapered(direction == .up ? from + distance : from - distance)
+        held = to
+        let slot = (to * grid).rounded()
+        guard slot != sent else { return .none }
+        sent = slot
+        return .position(slot / grid)
     }
 }
