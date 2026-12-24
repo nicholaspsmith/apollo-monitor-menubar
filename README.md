@@ -6,7 +6,7 @@
 
 <p align="center"><img src="docs/animation.png" alt="Apollo blinking"></p>
 
-**Version 1.21.1** · [Changelog](https://github.com/nicholaspsmith/apollo-monitor-menubar/releases)
+**Version 1.22.0** · [Changelog](https://github.com/nicholaspsmith/apollo-monitor-menubar/releases)
 
 ![The Apollo Monitor menu](screenshots/menu.png)
 
@@ -217,6 +217,9 @@ stays at 14/54. So:
 
 - **The volume keys set dB.** At normal listening levels 1 dB is about 0.9% of
   knob travel, finer than the 55 tapered positions can express.
+- **Line 3–4 · Virtual 1/2** adjusts the stereo Virtual 1/2 send to Line 3–4.
+  Link Virtual 1/2 and turn off MIX for Line 3–4 in Console. The Apollo knob,
+  Mute, Dim and volume keys still control the main monitors only.
 - **The slider sets knob position**, like Console's knob. It always displays
   the position the engine reports, unquantised. Dragging writes whole percents;
   the engine snaps them to its grid and pushes back the real position, which

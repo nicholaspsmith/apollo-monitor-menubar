@@ -110,6 +110,7 @@ final class App: NSObject, NSApplicationDelegate {
 
     /// The slider inside the currently-open menu, if any, so pushes from the
     /// hardware knob move it while the user is looking at it.
+    private weak var lineSlider: VolumeSliderView?
     private weak var sliderView: VolumeSliderView?
     private weak var muteView: ToggleMenuItemView?
     private weak var dimView: ToggleMenuItemView?
@@ -273,10 +274,16 @@ final class App: NSObject, NSApplicationDelegate {
             self.sliderView?.apply(
                 tapered: state.tapered, db: state.db, isLive: state.isLive
             )
+            self.refreshLineSlider(state)
             self.applyToggles(state)
             self.showOverlayIfStateChanged(state)
             self.evaluateRecovery()
         }
+    }
+
+    private func refreshLineSlider(_ state: MonitorState) {
+        lineSlider?.apply(tapered: state.line.tapered ?? 0, db: state.line.db ?? -144,
+                          isLive: state.isLive && state.line.available)
     }
 
     /// Keeps the open menu's Mute and Dim ticks on the engine's state.
@@ -426,6 +433,22 @@ final class App: NSObject, NSApplicationDelegate {
         }
         dimView = ToggleMenuItem.view(of: dim)
         menu.addItem(dim)
+
+        if let position = state.line.tapered, let db = state.line.db {
+            menu.addItem(.separator())
+            menu.addItem(InfoMenuItem.make("Line 3–4 · Virtual 1/2"))
+            let view = VolumeSliderView(tapered: position, db: db,
+                                        isLive: state.isLive && state.line.available)
+            view.onPercentChange = { [weak self] in self?.engine.setLinePercent($0) }
+            view.onTrackingEnd = { [weak self] in
+                guard let self else { return }
+                self.refreshLineSlider(self.engine.state)
+            }
+            let item = NSMenuItem()
+            item.view = view
+            lineSlider = view
+            menu.addItem(item)
+        }
 
         addRecoveryItems(to: menu, state: state)
 

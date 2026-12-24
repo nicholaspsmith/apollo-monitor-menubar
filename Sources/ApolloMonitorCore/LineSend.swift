@@ -1,0 +1,76 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+//
+// Copyright (c) 2026 Nicholas Smith
+
+import Foundation
+
+/// Resolve the stereo virtual channel and its cue send by name across Apollo layouts.
+public struct LineSend: Equatable {
+    public init() {}
+    private var input: String?
+    private var source: String?
+    private var send: String?
+    private var stereo = false
+    private var active = false
+    private var cue = false
+    public private(set) var tapered: Double?
+    public private(set) var db: Double?
+
+    public var available: Bool {
+        stereo && active && cue && tapered != nil && db != nil
+    }
+
+    public func write(percent: Int) -> Data? {
+        guard available, let send else { return nil }
+        return StateTreeCodec.set(send + "/GainTapered/value", KnobPosition.tapered(percent: percent))
+    }
+
+    public mutating func receive(_ message: StateTreeMessage, device: Int) -> [Data] {
+        let inputs = Paths.device(device) + "/inputs"
+        let path = message.path
+        let props = message.value?["properties"]
+        let name = props?["Name"]?["value"]?.stringValue
+        let parent = path.split(separator: "/").dropLast().joined(separator: "/")
+        func children() -> [Data] {
+            (message.value?["children"]?.objectKeys ?? []).compactMap(Int.init).map {
+                StateTreeCodec.get(path + "/\($0)")
+            }
+        }
+        func observe(_ keys: [String]) -> [Data] {
+            keys.flatMap { key in
+                let leaf = path + "/" + key + "/value"
+                return [StateTreeCodec.subscribe(leaf), StateTreeCodec.get(leaf)]
+            }
+        }
+        if path == inputs { return children() }
+        if "/" + parent == inputs, name == "VIRTUAL 1" {
+            input = path
+            return observe(["Stereo", "Active"]) + [StateTreeCodec.get(path + "/sends")]
+        }
+        // The physical LINE 3/4 output also has this name, but its source is cue2.
+        if "/" + parent == Paths.outputs(device), name == "LINE 3/4",
+           let mix = props?["MixInSource"]?["value"]?.stringValue, ["cue", "mon"].contains(mix) {
+            source = path + "/MixInSource/value"
+            return observe(["MixInSource"])
+        }
+        if path == source { cue = message.value?.stringValue == "cue" }
+        guard let input else { return [] }
+        switch path {
+        case input + "/Stereo/value": stereo = message.value?.boolValue == true
+        case input + "/Active/value": active = message.value?.boolValue == true
+        case input + "/sends": return children()
+        default: break
+        }
+        if "/" + parent == input + "/sends", name == "LINE 3-4" {
+            send = path
+            return observe(["Gain", "GainTapered"])
+        }
+        if let send {
+            if path == send + "/Gain/value" { db = message.value?.doubleValue }
+            if path == send + "/GainTapered/value" { tapered = message.value?.doubleValue }
+        }
+        return []
+    }
+}

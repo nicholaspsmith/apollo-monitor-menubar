@@ -8,6 +8,11 @@ without one is refused (`[no release]` in the tip commit is the only exception).
 Versions follow [Semantic Versioning](https://semver.org/). The full rule:
 [StatusItemKit — Releases](https://github.com/nicholaspsmith/StatusItemKit#releases-every-push-is-one).
 
+## [1.22.0] - 2026-12-23
+
+- New "Line 3–4 · Virtual 1/2" slider in the menu: sets how much of Virtual 1/2 goes to Line 3–4. Link Virtual 1/2 and turn off MIX for Line 3–4 in Console to use it.
+- The Apollo knob, Mute, Dim and the volume keys still control the main monitors only.
+
 ## [1.21.1] - 2026-12-09
 
 - Updated StatusItemKit to 0.40.1

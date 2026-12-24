@@ -27,6 +27,7 @@ struct MonitorState: Equatable {
     var db = LevelDb.minimum
     var muted = false
     var dimmed = false
+    var line = LineSend()
 
     /// True when the level can actually be changed right now.
     var isLive: Bool { socketConnected && monitorResolved && deviceOnline }
@@ -109,6 +110,7 @@ final class EngineClient {
         stopKeepalive()
 
         update {
+            $0.line = LineSend()
             $0.socketConnected = false
             $0.monitorResolved = false
             $0.deviceOnline = false
@@ -182,6 +184,7 @@ final class EngineClient {
         send(StateTreeCodec.get(Paths.deviceName(deviceIndex)))
         send(StateTreeCodec.subscribe(Paths.deviceOnline(deviceIndex)))
         send(StateTreeCodec.get(Paths.outputs(deviceIndex)))
+        send(StateTreeCodec.get(Paths.device(deviceIndex) + "/inputs"))
     }
 
     private func handleOutputsReply(_ message: StateTreeMessage) {
@@ -230,6 +233,10 @@ final class EngineClient {
             log.error("\(message.path, privacy: .public) -> \(message.error ?? "?", privacy: .public)")
             return
         }
+
+        var line = state.line
+        line.receive(message, device: deviceIndex).forEach(send)
+        if line != state.line { update { $0.line = line } }
 
         if message.path == Paths.devices {
             handleDevicesReply(message)
@@ -297,6 +304,11 @@ final class EngineClient {
     }
 
     // MARK: - Commands
+
+    func setLinePercent(_ percent: Int) {
+        guard state.isLive, let frame = state.line.write(percent: percent) else { return }
+        send(frame)
+    }
 
     /// Write a knob position as a whole percent. The engine snaps it to its own
     /// 1/54 grid and pushes back the real position, which is what gets displayed.
