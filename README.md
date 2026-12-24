@@ -12,7 +12,7 @@
 
 A macOS menu-bar control for the **monitor output level of an Apollo audio
 interface**: a live level icon, a slider, connection status, the Mac's
-**volume and mute keys** driving the monitor level in 1 dB steps, and an
+**volume and mute keys** driving the monitor level in 3 dB steps, and an
 on-screen volume overlay.
 
 Built on [StatusItemKit](https://github.com/nicholaspsmith/StatusItemKit) and
@@ -123,8 +123,8 @@ Run the tests with `swift test`.
 
 | | |
 |---|---|
-| **Volume up / down keys** | Monitor level ±1 dB per press; a held key accelerates |
-| **F7 / F8** | Line 3–4 (the Virtual 1/2 send) down / up, 1 dB per press; a held key accelerates |
+| **Volume up / down keys** | Monitor level ±3 dB per tap; holding moves it steadily |
+| **F7 / F8** | Line 3–4 (the Virtual 1/2 send) down / up, 3 dB per tap; holding moves it steadily |
 | **Mute key** | Mutes and unmutes the monitor output |
 | Click the icon | Slider, Mute, Dim, [engine recovery](#engine-recovery) when needed; **Preferences…** (⌘,) holds Start at Login, the overlay switch and the icon |
 | `ApolloMonitor --step up\|down` | Adjust once and exit; needs no Accessibility |
@@ -137,11 +137,9 @@ swallows them, which also suppresses the system HUD (for the Apollo it can only
 show a greyed-out slider). Feedback comes from the menu-bar icon and the
 overlay.
 
-- **Up / down** step 1 dB per press, snapped to whole dB, so a level the
-  hardware knob left on a fraction lands back on an integer. A held key
-  accelerates: 1 dB for the first five repeats, then 2 dB, then 3 dB from the
-  twelfth. macOS repeats media keys about every 150 ms, so this crosses
-  −60 → 0 dB in about two seconds.
+- **Up / down** move 3 dB per tap, snapped to whole dB, so a level the hardware
+  knob left on a fraction lands back on an integer. Holding a key then moves at
+  a steady 10 dB a second, however fast the Mac's key repeat is set.
 - **Mute** toggles the Apollo's `Mute` and does not repeat on hold. Mute changes
   also show the overlay.
 - Bound to `NX_KEYTYPE_SOUND_UP` / `_DOWN` / `MUTE` (0, 1 and 7), each with and

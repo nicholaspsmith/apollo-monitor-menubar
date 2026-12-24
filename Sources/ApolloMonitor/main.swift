@@ -126,9 +126,9 @@ final class App: NSObject, NSApplicationDelegate {
         onOverlay: { [weak self] on in self?.setOverlay(on) },
         onIconStyle: { [weak self] style in self?.setIconStyle(style) }
     ))
-    /// Cadence tracking for hold acceleration.
-    private var lastPressAt: Date?
-    private var consecutiveRepeats = 0
+    /// Turns taps and holds of the volume keys into dB.
+    private var ramp = KeyRamp()
+    private let repeatProbe = KeyRepeatProbe()
     /// Dragging the menu slider is its own feedback; an overlay on top of the open
     /// menu would just be in the way.
     private var hudSuppressedUntil = Date.distantPast
@@ -221,6 +221,7 @@ final class App: NSObject, NSApplicationDelegate {
             return
         }
         if !tap.isRunning { tap.start() }
+        repeatProbe.start()
         trustTimer?.invalidate()
         trustTimer = nil
         refreshIcon()
@@ -231,8 +232,10 @@ final class App: NSObject, NSApplicationDelegate {
     /// Re-creating ours each poll tick keeps it frontmost at negligible cost.
     private func reassertTap() {
         guard let tap, tap.isTrusted, tap.isRunning else { return }
+        repeatProbe.stop()
         tap.stop()
         tap.start()
+        repeatProbe.start()
     }
 
     private func scheduleTrustRecheck() {
@@ -273,16 +276,11 @@ final class App: NSObject, NSApplicationDelegate {
         // Everything here is on the event-tap callback, which the system will
         // disable if it dawdles, and which delays the keystroke itself. So this
         // does only arithmetic and a socket write; drawing happens afterwards.
-        let now = Date()
-        consecutiveRepeats =
-            StepAcceleration.isContinuedHold(previous: lastPressAt, now: now)
-            ? consecutiveRepeats + 1
-            : 0
-        lastPressAt = now
-
-        let step = StepAcceleration.step(consecutiveRepeats: consecutiveRepeats)
+        let step = ramp.step(token: token, isRepeat: repeatProbe.isRepeat,
+                             now: ProcessInfo.processInfo.systemUptime)
+        guard step > 0 else { return true }   // held, nothing due yet
         if isLine {
-            lineOverlayUntil = now.addingTimeInterval(0.5)
+            lineOverlayUntil = Date().addingTimeInterval(0.5)
             return engine.stepLine(direction, step: step)
         }
         engine.stepDb(direction, step: step)

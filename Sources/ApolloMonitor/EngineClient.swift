@@ -349,7 +349,7 @@ final class EngineClient {
     }
 
     /// One step of `step` dB — what a volume key press does. Held keys pass a
-    /// larger step (see `StepAcceleration`).
+    /// step worked out by `KeyRamp`.
     func stepDb(_ direction: StepDirection, step: Double = LevelDb.defaultStep) {
         setDb(LevelDb.next(db: state.db, direction, step: step))
     }
